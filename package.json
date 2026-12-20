@@ -16,7 +16,7 @@
 	},
 	"dependencies": {
 		"@wordpress/block-editor": "latest",
-		"@wordpress/blocks": "latest",
+		"@wordpress/blocks": "^17.4.1",
 		"@wordpress/i18n": "latest"
 	},
 	"devDependencies": {

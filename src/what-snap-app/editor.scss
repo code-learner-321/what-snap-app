@@ -11,15 +11,23 @@
 .whatsapp-btn {
             display: inline-flex;
             align-items: center;
+            justify-content: center;
             gap: 10px; /* Space between icon and text */
             background-color: #25D366;
             color: white;
-            padding: 12px 24px;
+            padding: 8px 20px;
             border-radius: 50px;
+            box-sizing: border-box;
             text-decoration: none;
             font-family: Arial, sans-serif;
             font-weight: bold;
             transition: background-color 0.3s ease;
+        }
+
+        .whatsapp-btn.whatsapp-btn--icon-only {
+            gap: 0;
+            aspect-ratio: 1 / 1;
+            line-height: 0;
         }
 
         .whatsapp-btn:hover {

@@ -50,11 +50,15 @@ export default function Edit({ attributes, setAttributes, clientId }) {
                         : baseShadow;
                     const currentShadow = isHovered ? hoverShadow : baseShadow;
                     const currentTransform = isHovered && isHoverShadowOn ? 'translateY(-2px)' : 'translateY(0)';
+                    const buttonText = dynamicSettings.button_text ?? '';
+                    const isIconOnly = String(buttonText).trim() === '';
+                    const padY = dynamicSettings.padding_y !== undefined ? Number(dynamicSettings.padding_y) : 8;
+                    const padX = dynamicSettings.padding_x !== undefined ? Number(dynamicSettings.padding_x) : 20;
 
                     return (
                         <a
                             href="#"
-                            className="whatsapp-btn editor-hover-preview"
+                            className={`whatsapp-btn editor-hover-preview${isIconOnly ? ' whatsapp-btn--icon-only' : ''}`}
                             onClick={(e) => e.preventDefault()}
                             onMouseEnter={() => setIsHovered(true)}
                             onMouseLeave={() => setIsHovered(false)}
@@ -64,9 +68,15 @@ export default function Edit({ attributes, setAttributes, clientId }) {
                                 backgroundColor: dynamicSettings.bg_color,
                                 color: dynamicSettings.text_color,
                                 borderRadius: dynamicSettings.border_radius + 'px',
+                                padding: isIconOnly ? `${padY}px` : `${padY}px ${padX}px`,
+                                gap: isIconOnly ? '0px' : '10px',
+                                aspectRatio: isIconOnly ? '1 / 1' : 'auto',
+                                lineHeight: isIconOnly ? 0 : 'normal',
+                                boxSizing: 'border-box',
                                 boxShadow: currentShadow,
                                 fontFamily: dynamicSettings.font_family,
                                 fontWeight: dynamicSettings.font_weight,
+                                fontSize: (dynamicSettings.font_size || 16) + 'px',
                                 transition: 'transform 0.2s ease, box-shadow 0.2s ease',
                                 transform: currentTransform,
                                 cursor: 'pointer',
@@ -83,7 +93,7 @@ export default function Edit({ attributes, setAttributes, clientId }) {
                                     />
                                 </svg>
                             </span>
-                            <span>{dynamicSettings.button_text}</span>
+                            {!isIconOnly && <span>{buttonText}</span>}
                         </a>
                     );
                 })()}

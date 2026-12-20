@@ -78,8 +78,11 @@ class What_Snap_App_Widget extends Widget_Base
         
         // Get plugin options
         $phone = get_option('wsa_phone_number', '1234567890');
-        $button_text = get_option('wsa_button_text', 'Chat on WhatsApp');
+        $button_text = (string) get_option('wsa_button_text', 'Chat on WhatsApp');
+        $is_icon_only = trim($button_text) === '';
         $icon_bg_color = get_option('wsa_icon_bg_color', '#ffffff');
+        $btn_classes = 'whatsapp-btn' . ($is_icon_only ? ' whatsapp-btn--icon-only' : '');
+        $aria_label = $is_icon_only ? 'Chat on WhatsApp' : $button_text;
         
         // Build WhatsApp URL
         $message = isset($settings['wsa_message']) ? $settings['wsa_message'] : '';
@@ -90,7 +93,7 @@ class What_Snap_App_Widget extends Widget_Base
         $unique_id = uniqid('whatsapp_');
         ?>
         <div>
-            <a href="<?php echo esc_url($whatsapp_url); ?>" class="whatsapp-btn" target="_blank" rel="noopener">
+            <a href="<?php echo esc_url($whatsapp_url); ?>" class="<?php echo esc_attr($btn_classes); ?>" target="_blank" rel="noopener" aria-label="<?php echo esc_attr($aria_label); ?>">
                 <span class="whatsapp-icon-wrapper">
                     <svg class="whatsapp-icon" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
                         <g clip-path="url(#<?php echo $unique_id; ?>_clip)">
@@ -103,7 +106,9 @@ class What_Snap_App_Widget extends Widget_Base
                         </defs>
                     </svg>
                 </span>
-                <span><?php echo esc_html($button_text); ?></span>
+                <?php if (! $is_icon_only): ?>
+                    <span><?php echo esc_html($button_text); ?></span>
+                <?php endif; ?>
             </a>
         </div>
         <?php

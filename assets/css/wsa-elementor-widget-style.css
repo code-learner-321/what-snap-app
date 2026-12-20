@@ -1,20 +1,27 @@
 .whatsapp-btn {
         display: inline-flex;
         align-items: center;
+        justify-content: center;
         gap: 10px;
-        padding: 4px 20px;
+        padding: 8px 20px;
         text-decoration: none;
+        box-sizing: border-box;
         transition: all 0.3s ease;
+    }
+
+    .whatsapp-btn.whatsapp-btn--icon-only {
+        gap: 0;
+        aspect-ratio: 1 / 1;
+        line-height: 0;
     }
 
     .whatsapp-icon-wrapper {
         display: flex;
         align-items: center;
         justify-content: center;
-        /* Icon background is applied here */
+        padding: 0;
     }
 
     .whatsapp-icon {
         display: block;
-        /* Icon fill is handled by the text color */
     }
