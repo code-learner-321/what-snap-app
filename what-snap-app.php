@@ -108,7 +108,155 @@ function wsa_get_default_options()
         'wsa_float_text_color'               => '#ffffff',
         'wsa_float_icon_bg_color'            => '#ffffff',
         'wsa_float_icon_size'                => '30',
+        'wsa_float_ripple_enabled'           => '1',
+        'wsa_float_ripple_color'             => '#25D366',
     ];
+}
+
+function wsa_get_allowed_fonts()
+{
+    return ['sans-serif', 'serif', 'monospace', 'Arial', 'Helvetica', 'Roboto', 'Open Sans'];
+}
+
+function wsa_get_allowed_weights()
+{
+    return ['300', '400', '500', '600', '700', '800', '900'];
+}
+
+function wsa_get_allowed_positions()
+{
+    return [
+        'right'        => 'Right (Center)',
+        'left'         => 'Left (Center)',
+        'top'          => 'Top (Center)',
+        'bottom'       => 'Bottom (Center)',
+        'bottom-right' => 'Bottom Right',
+        'bottom-left'  => 'Bottom Left',
+        'top-right'    => 'Top Right',
+        'top-left'     => 'Top Left',
+    ];
+}
+
+function wsa_sanitize_phone($value)
+{
+    return preg_replace('/[^0-9]/', '', (string) $value);
+}
+
+function wsa_sanitize_checkbox($value)
+{
+    return ($value === '1' || $value === 1 || $value === true || $value === 'true') ? '1' : '0';
+}
+
+function wsa_sanitize_hex_with_default($value, $default = '#000000')
+{
+    $sanitized = sanitize_hex_color((string) $value);
+    return $sanitized ? $sanitized : $default;
+}
+
+function wsa_sanitize_enum($value, $allowed, $default)
+{
+    $value = (string) $value;
+    return in_array($value, $allowed, true) ? $value : $default;
+}
+
+function wsa_sanitize_int_clamped($value, $min, $max)
+{
+    $num = intval($value);
+    if ($num < $min) {
+        return (string) $min;
+    }
+    if ($num > $max) {
+        return (string) $max;
+    }
+    return (string) $num;
+}
+
+function wsa_get_sanitize_callback($key, $default)
+{
+    switch ($key) {
+        case 'wsa_phone_number':
+        case 'wsa_float_phone_number':
+            return 'wsa_sanitize_phone';
+
+        case 'wsa_button_text':
+        case 'wsa_float_button_text':
+        case 'wsa_float_message':
+            return 'sanitize_text_field';
+
+        case 'wsa_box_shadow_enabled':
+        case 'wsa_hover_box_shadow_enabled':
+        case 'wsa_float_enabled':
+        case 'wsa_float_box_shadow_enabled':
+        case 'wsa_float_hover_box_shadow_enabled':
+        case 'wsa_float_ripple_enabled':
+            return 'wsa_sanitize_checkbox';
+
+        case 'wsa_bg_color':
+        case 'wsa_text_color':
+        case 'wsa_icon_bg_color':
+        case 'wsa_box_shadow_color':
+        case 'wsa_hover_box_shadow_color':
+        case 'wsa_float_bg_color':
+        case 'wsa_float_text_color':
+        case 'wsa_float_icon_bg_color':
+        case 'wsa_float_box_shadow_color':
+        case 'wsa_float_hover_box_shadow_color':
+        case 'wsa_float_ripple_color':
+            return function ($val) use ($default) {
+                return wsa_sanitize_hex_with_default($val, $default);
+            };
+
+        case 'wsa_font_family':
+        case 'wsa_float_font_family':
+            return function ($val) use ($default) {
+                return wsa_sanitize_enum($val, wsa_get_allowed_fonts(), $default);
+            };
+
+        case 'wsa_font_weight':
+        case 'wsa_float_font_weight':
+            return function ($val) use ($default) {
+                return wsa_sanitize_enum($val, wsa_get_allowed_weights(), $default);
+            };
+
+        case 'wsa_float_position':
+            return function ($val) use ($default) {
+                return wsa_sanitize_enum($val, array_keys(wsa_get_allowed_positions()), $default);
+            };
+
+        case 'wsa_box_shadow_x':
+        case 'wsa_box_shadow_y':
+        case 'wsa_hover_box_shadow_x':
+        case 'wsa_hover_box_shadow_y':
+        case 'wsa_float_box_shadow_x':
+        case 'wsa_float_box_shadow_y':
+        case 'wsa_float_hover_box_shadow_x':
+        case 'wsa_float_hover_box_shadow_y':
+            return function ($val) {
+                return wsa_sanitize_int_clamped($val, -100, 100);
+            };
+
+        case 'wsa_icon_size':
+        case 'wsa_float_icon_size':
+            return function ($val) {
+                return wsa_sanitize_int_clamped($val, 10, 200);
+            };
+
+        case 'wsa_font_size':
+        case 'wsa_float_font_size':
+            return function ($val) {
+                return wsa_sanitize_int_clamped($val, 8, 100);
+            };
+
+        case 'wsa_float_z_index':
+            return function ($val) {
+                return wsa_sanitize_int_clamped($val, 1, 2147483647);
+            };
+
+        default:
+            return function ($val) {
+                return wsa_sanitize_int_clamped($val, 0, 500);
+            };
+    }
 }
 
 function wsa_reset_all_settings()
@@ -123,7 +271,10 @@ function wsa_register_settings()
 {
     $defaults = wsa_get_default_options();
     foreach ($defaults as $key => $val) {
-        register_setting('wsa_options_group', $key, ['default' => $val]);
+        register_setting('wsa_options_group', $key, [
+            'default'           => $val,
+            'sanitize_callback' => wsa_get_sanitize_callback($key, $val),
+        ]);
         if (get_option($key) === false) {
             add_option($key, $val);
         }
@@ -137,25 +288,20 @@ function wsa_get_whatsapp_svg_path()
 
 function wsa_options_page()
 {
+    if (! current_user_can('manage_options')) {
+        wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'what-snap-app'));
+    }
+
     if (isset($_POST['wsa_reset_settings'])) {
         check_admin_referer('wsa_options_group-options');
         wsa_reset_all_settings();
         echo '<div class="notice notice-success is-dismissible" style="margin-top: 15px;"><p><strong>Settings reset to default values fresh from scratch.</strong></p></div>';
     }
 
-    $fonts = ['sans-serif', 'serif', 'monospace', 'Arial', 'Helvetica', 'Roboto', 'Open Sans'];
-    $weights = ['300', '400', '500', '600', '700', '800', '900'];
-    $positions = [
-        'right'        => 'Right (Center)',
-        'left'         => 'Left (Center)',
-        'top'          => 'Top (Center)',
-        'bottom'       => 'Bottom (Center)',
-        'bottom-right' => 'Bottom Right',
-        'bottom-left'  => 'Bottom Left',
-        'top-right'    => 'Top Right',
-        'top-left'     => 'Top Left',
-    ];
-    $svg_path = wsa_get_whatsapp_svg_path();
+    $fonts     = wsa_get_allowed_fonts();
+    $weights   = wsa_get_allowed_weights();
+    $positions = wsa_get_allowed_positions();
+    $svg_path  = wsa_get_whatsapp_svg_path();
 
     $main_text = get_option('wsa_button_text', 'Chat on WhatsApp');
     $main_is_icon_only = trim((string) $main_text) === '';
@@ -255,6 +401,38 @@ function wsa_options_page()
             font-size: 16px;
             border-bottom: 1px solid #f0f0f1;
             padding-bottom: 8px;
+        }
+        @keyframes wsa-admin-ripple-ring {
+            0% {
+                transform: scale(1);
+                opacity: 0.65;
+            }
+            75% {
+                transform: scale(1.38);
+                opacity: 0;
+            }
+            100% {
+                transform: scale(1.38);
+                opacity: 0;
+            }
+        }
+        #live-float-btn.wsa-floating-btn--ripple {
+            overflow: visible;
+        }
+        #live-float-btn.wsa-floating-btn--ripple::before,
+        #live-float-btn.wsa-floating-btn--ripple::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            border: 2px solid var(--wsa-ripple-color, #25D366);
+            box-shadow: 0 0 8px var(--wsa-ripple-glow, rgba(37, 211, 102, 0.35));
+            pointer-events: none;
+            z-index: -1;
+            animation: wsa-admin-ripple-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+        }
+        #live-float-btn.wsa-floating-btn--ripple::after {
+            animation-delay: 1.2s;
         }
     </style>
 
@@ -570,6 +748,18 @@ function wsa_options_page()
                             <th>Icon Size (px)</th>
                             <td><input type="number" min="10" step="1" id="wsa_float_size" name="wsa_float_icon_size" value="<?php echo esc_attr(get_option('wsa_float_icon_size', '30')); ?>" /></td>
                         </tr>
+                        <tr>
+                            <th>Enable Ripple Border</th>
+                            <td>
+                                <input type="hidden" name="wsa_float_ripple_enabled" value="0" />
+                                <input type="checkbox" id="wsa_float_ripple_enabled" name="wsa_float_ripple_enabled" value="1" <?php checked('1', get_option('wsa_float_ripple_enabled', '1'), true); ?> />
+                                <span class="wsa-field-note">Adds a subtle animated ripple border ring around the floating button.</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Ripple Border Color</th>
+                            <td><input type="color" id="wsa_float_ripple_color" name="wsa_float_ripple_color" value="<?php echo esc_attr(get_option('wsa_float_ripple_color', '#25D366')); ?>" /></td>
+                        </tr>
                     </table>
                 </div>
 
@@ -602,7 +792,7 @@ function wsa_options_page()
             <div style="display: flex; gap: 10px; align-items: center; margin-top: 20px;">
                 <?php submit_button('Save Changes', 'primary', 'submit', false); ?>
                 <?php submit_button('Reset Settings', 'secondary', 'wsa_reset_settings', false, [
-                    'formaction' => 'admin.php?page=what-snap-app',
+                    'formaction' => esc_url(admin_url('admin.php?page=what-snap-app')),
                     'onclick'    => "return confirm('Are you sure you want to reset all settings fresh from scratch?');"
                 ]); ?>
             </div>
@@ -768,6 +958,15 @@ function wsa_options_page()
                         path.setAttribute('fill', cfg.iconBgInput.value);
                     }
 
+                    if (cfg.isFloating && cfg.rippleEnabled) {
+                        const rippleOn = cfg.rippleEnabled.checked;
+                        const rippleColor = cfg.rippleColorInput ? cfg.rippleColorInput.value : '#25D366';
+                        const rRgb = hexToRgb(rippleColor);
+                        btn.classList.toggle('wsa-floating-btn--ripple', rippleOn);
+                        btn.style.setProperty('--wsa-ripple-color', rippleColor);
+                        btn.style.setProperty('--wsa-ripple-glow', `rgba(${rRgb.r}, ${rRgb.g}, ${rRgb.b}, 0.35)`);
+                    }
+
                     updatePosition();
                 }
 
@@ -794,7 +993,9 @@ function wsa_options_page()
                     cfg.enabledInput,
                     cfg.posInput,
                     cfg.offsetXInput,
-                    cfg.offsetYInput
+                    cfg.offsetYInput,
+                    cfg.rippleEnabled,
+                    cfg.rippleColorInput
                 ].filter(Boolean);
 
                 inputs.forEach(function(input) {
@@ -873,7 +1074,9 @@ function wsa_options_page()
                 hoverColorInput: document.getElementById('wsa_float_hover_box_shadow_color'),
                 fontSelect: document.getElementById('wsa_float_font_family_select'),
                 weightSelect: document.getElementById('wsa_float_font_weight_select'),
-                fontSizeInput: document.getElementById('wsa_float_font_size')
+                fontSizeInput: document.getElementById('wsa_float_font_size'),
+                rippleEnabled: document.getElementById('wsa_float_ripple_enabled'),
+                rippleColorInput: document.getElementById('wsa_float_ripple_color')
             });
         });
     </script>
@@ -882,7 +1085,12 @@ function wsa_options_page()
 
 function wsa_hex_to_rgba($hex, $alpha = 1)
 {
-    $hex = str_replace('#', '', $hex);
+    $sanitized = sanitize_hex_color((string) $hex);
+    if (! $sanitized) {
+        $sanitized = '#000000';
+    }
+
+    $hex = ltrim($sanitized, '#');
     if (strlen($hex) === 3) {
         $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
     }
@@ -891,33 +1099,33 @@ function wsa_hex_to_rgba($hex, $alpha = 1)
     $g = hexdec(substr($hex, 2, 2));
     $b = hexdec(substr($hex, 4, 2));
 
-    return sprintf('rgba(%d, %d, %d, %.2f)', $r, $g, $b, $alpha);
+    return sprintf('rgba(%d, %d, %d, %.2f)', $r, $g, $b, floatval($alpha));
 }
 
 // Inject Dynamic CSS to Front-End
 add_action('wp_head', 'wsa_inject_dynamic_css');
 function wsa_inject_dynamic_css()
 {
-    $bg    = get_option('wsa_bg_color', '#25D366');
-    $text  = get_option('wsa_text_color', '#ffffff');
-    $size  = intval(get_option('wsa_icon_size', '30'));
-    $pad_y = max(0, intval(get_option('wsa_padding_y', '8')));
-    $pad_x = max(0, intval(get_option('wsa_padding_x', '20')));
-    $br    = max(0, intval(get_option('wsa_border_radius', '50')));
+    $bg    = wsa_sanitize_hex_with_default(get_option('wsa_bg_color', '#25D366'), '#25D366');
+    $text  = wsa_sanitize_hex_with_default(get_option('wsa_text_color', '#ffffff'), '#ffffff');
+    $size  = intval(wsa_sanitize_int_clamped(get_option('wsa_icon_size', '30'), 10, 200));
+    $pad_y = intval(wsa_sanitize_int_clamped(get_option('wsa_padding_y', '8'), 0, 500));
+    $pad_x = intval(wsa_sanitize_int_clamped(get_option('wsa_padding_x', '20'), 0, 500));
+    $br    = intval(wsa_sanitize_int_clamped(get_option('wsa_border_radius', '50'), 0, 500));
 
     $shadow_enabled = get_option('wsa_box_shadow_enabled', '1');
-    $shadow_x       = intval(get_option('wsa_box_shadow_x', '0'));
-    $shadow_y       = intval(get_option('wsa_box_shadow_y', '8'));
-    $shadow_color   = get_option('wsa_box_shadow_color', '#000000');
+    $shadow_x       = intval(wsa_sanitize_int_clamped(get_option('wsa_box_shadow_x', '0'), -100, 100));
+    $shadow_y       = intval(wsa_sanitize_int_clamped(get_option('wsa_box_shadow_y', '8'), -100, 100));
+    $shadow_color   = wsa_sanitize_hex_with_default(get_option('wsa_box_shadow_color', '#000000'), '#000000');
 
     $hover_enabled = get_option('wsa_hover_box_shadow_enabled', '1');
-    $hover_x       = intval(get_option('wsa_hover_box_shadow_x', '0'));
-    $hover_y       = intval(get_option('wsa_hover_box_shadow_y', '14'));
-    $hover_color   = get_option('wsa_hover_box_shadow_color', '#000000');
+    $hover_x       = intval(wsa_sanitize_int_clamped(get_option('wsa_hover_box_shadow_x', '0'), -100, 100));
+    $hover_y       = intval(wsa_sanitize_int_clamped(get_option('wsa_hover_box_shadow_y', '14'), -100, 100));
+    $hover_color   = wsa_sanitize_hex_with_default(get_option('wsa_hover_box_shadow_color', '#000000'), '#000000');
 
-    $ff = get_option('wsa_font_family', 'sans-serif');
-    $fw = get_option('wsa_font_weight', '400');
-    $fs = max(8, intval(get_option('wsa_font_size', '16')));
+    $ff = wsa_sanitize_enum(get_option('wsa_font_family', 'sans-serif'), wsa_get_allowed_fonts(), 'sans-serif');
+    $fw = wsa_sanitize_enum(get_option('wsa_font_weight', '400'), wsa_get_allowed_weights(), '400');
+    $fs = intval(wsa_sanitize_int_clamped(get_option('wsa_font_size', '16'), 8, 100));
 
     $is_shadow_on       = ($shadow_enabled === '1' || $shadow_enabled === 1 || $shadow_enabled === true || $shadow_enabled === 'true');
     $is_hover_shadow_on = ($hover_enabled === '1' || $hover_enabled === 1 || $hover_enabled === true || $hover_enabled === 'true');
@@ -931,29 +1139,32 @@ function wsa_inject_dynamic_css()
         : $base_shadow;
 
     // Floating button CSS
-    $f_bg     = get_option('wsa_float_bg_color', '#25D366');
-    $f_text   = get_option('wsa_float_text_color', '#ffffff');
-    $f_size   = intval(get_option('wsa_float_icon_size', '30'));
-    $f_pad_y  = max(0, intval(get_option('wsa_float_padding_y', '12')));
-    $f_pad_x  = max(0, intval(get_option('wsa_float_padding_x', '12')));
-    $f_br     = max(0, intval(get_option('wsa_float_border_radius', '50')));
-    $f_ff     = get_option('wsa_float_font_family', 'sans-serif');
-    $f_fw     = get_option('wsa_float_font_weight', '400');
-    $f_fs     = max(8, intval(get_option('wsa_float_font_size', '16')));
-    $f_pos    = get_option('wsa_float_position', 'right');
-    $f_ox     = max(0, intval(get_option('wsa_float_offset_x', '20')));
-    $f_oy     = max(0, intval(get_option('wsa_float_offset_y', '20')));
-    $f_z      = intval(get_option('wsa_float_z_index', '9999'));
+    $f_bg     = wsa_sanitize_hex_with_default(get_option('wsa_float_bg_color', '#25D366'), '#25D366');
+    $f_text   = wsa_sanitize_hex_with_default(get_option('wsa_float_text_color', '#ffffff'), '#ffffff');
+    $f_size   = intval(wsa_sanitize_int_clamped(get_option('wsa_float_icon_size', '30'), 10, 200));
+    $f_pad_y  = intval(wsa_sanitize_int_clamped(get_option('wsa_float_padding_y', '12'), 0, 500));
+    $f_pad_x  = intval(wsa_sanitize_int_clamped(get_option('wsa_float_padding_x', '12'), 0, 500));
+    $f_br     = intval(wsa_sanitize_int_clamped(get_option('wsa_float_border_radius', '50'), 0, 500));
+    $f_ff     = wsa_sanitize_enum(get_option('wsa_float_font_family', 'sans-serif'), wsa_get_allowed_fonts(), 'sans-serif');
+    $f_fw     = wsa_sanitize_enum(get_option('wsa_float_font_weight', '400'), wsa_get_allowed_weights(), '400');
+    $f_fs     = intval(wsa_sanitize_int_clamped(get_option('wsa_float_font_size', '16'), 8, 100));
+    $f_pos    = wsa_sanitize_enum(get_option('wsa_float_position', 'right'), array_keys(wsa_get_allowed_positions()), 'right');
+    $f_ox     = intval(wsa_sanitize_int_clamped(get_option('wsa_float_offset_x', '20'), 0, 500));
+    $f_oy     = intval(wsa_sanitize_int_clamped(get_option('wsa_float_offset_y', '20'), 0, 500));
+    $f_z      = intval(wsa_sanitize_int_clamped(get_option('wsa_float_z_index', '9999'), 1, 2147483647));
+
+    $f_ripple_color = wsa_sanitize_hex_with_default(get_option('wsa_float_ripple_color', '#25D366'), '#25D366');
+    $f_ripple_glow  = wsa_hex_to_rgba($f_ripple_color, 0.35);
 
     $f_shadow_enabled = get_option('wsa_float_box_shadow_enabled', '1');
-    $f_shadow_x       = intval(get_option('wsa_float_box_shadow_x', '0'));
-    $f_shadow_y       = intval(get_option('wsa_float_box_shadow_y', '8'));
-    $f_shadow_color   = get_option('wsa_float_box_shadow_color', '#000000');
+    $f_shadow_x       = intval(wsa_sanitize_int_clamped(get_option('wsa_float_box_shadow_x', '0'), -100, 100));
+    $f_shadow_y       = intval(wsa_sanitize_int_clamped(get_option('wsa_float_box_shadow_y', '8'), -100, 100));
+    $f_shadow_color   = wsa_sanitize_hex_with_default(get_option('wsa_float_box_shadow_color', '#000000'), '#000000');
 
     $f_hover_enabled = get_option('wsa_float_hover_box_shadow_enabled', '1');
-    $f_hover_x       = intval(get_option('wsa_float_hover_box_shadow_x', '0'));
-    $f_hover_y       = intval(get_option('wsa_float_hover_box_shadow_y', '14'));
-    $f_hover_color   = get_option('wsa_float_hover_box_shadow_color', '#000000');
+    $f_hover_x       = intval(wsa_sanitize_int_clamped(get_option('wsa_float_hover_box_shadow_x', '0'), -100, 100));
+    $f_hover_y       = intval(wsa_sanitize_int_clamped(get_option('wsa_float_hover_box_shadow_y', '14'), -100, 100));
+    $f_hover_color   = wsa_sanitize_hex_with_default(get_option('wsa_float_hover_box_shadow_color', '#000000'), '#000000');
 
     $f_is_shadow_on = ($f_shadow_enabled === '1' || $f_shadow_enabled === 1 || $f_shadow_enabled === true || $f_shadow_enabled === 'true');
     $f_is_hover_on  = ($f_hover_enabled === '1' || $f_hover_enabled === 1 || $f_hover_enabled === true || $f_hover_enabled === 'true');
@@ -1090,6 +1301,45 @@ function wsa_inject_dynamic_css()
         height: {$f_size}px !important;
         display: block;
     }
+    @keyframes wsa-ripple-ring {
+        0% {
+            transform: scale(1);
+            opacity: 0.65;
+        }
+        75% {
+            transform: scale(1.38);
+            opacity: 0;
+        }
+        100% {
+            transform: scale(1.38);
+            opacity: 0;
+        }
+    }
+    .wsa-floating-btn.wsa-floating-btn--ripple {
+        overflow: visible !important;
+    }
+    .wsa-floating-btn.wsa-floating-btn--ripple::before,
+    .wsa-floating-btn.wsa-floating-btn--ripple::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        border: 2px solid {$f_ripple_color};
+        box-shadow: 0 0 8px {$f_ripple_glow};
+        pointer-events: none;
+        z-index: -1;
+        animation: wsa-ripple-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    .wsa-floating-btn.wsa-floating-btn--ripple::after {
+        animation-delay: 1.2s;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .wsa-floating-btn.wsa-floating-btn--ripple::before,
+        .wsa-floating-btn.wsa-floating-btn--ripple::after {
+            animation: none;
+            display: none;
+        }
+    }
 </style>";
 }
 
@@ -1102,21 +1352,24 @@ function wsa_render_floating_button()
         return;
     }
 
-    $phone = trim((string) get_option('wsa_float_phone_number', ''));
+    $phone = wsa_sanitize_phone(get_option('wsa_float_phone_number', ''));
     if ($phone === '') {
-        $phone = get_option('wsa_phone_number', '1234567890');
+        $phone = wsa_sanitize_phone(get_option('wsa_phone_number', '1234567890'));
     }
 
-    $message       = get_option('wsa_float_message', '');
-    $button_text   = (string) get_option('wsa_float_button_text', '');
-    $is_icon_only  = trim($button_text) === '';
-    $icon_bg_color = get_option('wsa_float_icon_bg_color', '#ffffff');
-    $whatsapp_url  = 'https://wa.me/' . esc_attr($phone) . '?text=' . urlencode($message);
-    $unique_id     = uniqid('wsa_float_');
-    $btn_classes   = 'wsa-floating-btn' . ($is_icon_only ? ' wsa-floating-btn--icon-only' : '');
-    $aria_label    = $is_icon_only ? 'Chat on WhatsApp' : $button_text;
+    $message        = sanitize_text_field((string) get_option('wsa_float_message', ''));
+    $button_text    = sanitize_text_field((string) get_option('wsa_float_button_text', ''));
+    $is_icon_only   = trim($button_text) === '';
+    $ripple_enabled = get_option('wsa_float_ripple_enabled', '1') === '1';
+    $icon_bg_color  = wsa_sanitize_hex_with_default(get_option('wsa_float_icon_bg_color', '#ffffff'), '#ffffff');
+    $whatsapp_url   = 'https://wa.me/' . $phone . '?text=' . rawurlencode($message);
+    $unique_id      = uniqid('wsa_float_');
+    $btn_classes    = 'wsa-floating-btn'
+        . ($is_icon_only ? ' wsa-floating-btn--icon-only' : '')
+        . ($ripple_enabled ? ' wsa-floating-btn--ripple' : '');
+    $aria_label     = $is_icon_only ? 'Chat on WhatsApp' : $button_text;
     ?>
-    <a href="<?php echo esc_url($whatsapp_url); ?>" class="<?php echo esc_attr($btn_classes); ?>" target="_blank" rel="noopener" aria-label="<?php echo esc_attr($aria_label); ?>">
+    <a href="<?php echo esc_url($whatsapp_url); ?>" class="<?php echo esc_attr($btn_classes); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php echo esc_attr($aria_label); ?>">
         <span class="wsa-floating-icon-wrapper">
             <svg class="wsa-floating-icon" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
                 <g clip-path="url(#<?php echo esc_attr($unique_id); ?>_clip)">
@@ -1141,16 +1394,16 @@ add_action('enqueue_block_editor_assets', 'wsa_enqueue_block_editor_assets');
 function wsa_enqueue_block_editor_assets()
 {
     $settings = [
-        'bg_color'   => get_option('wsa_bg_color', '#25D366'),
-        'text_color' => get_option('wsa_text_color', '#ffffff'),
-        'icon_size'  => get_option('wsa_icon_size', '30') . 'px',
-        'padding_y'  => get_option('wsa_padding_y', '8'),
-        'padding_x'  => get_option('wsa_padding_x', '20'),
-        'font_size'  => get_option('wsa_font_size', '16'),
+        'bg_color'   => wsa_sanitize_hex_with_default(get_option('wsa_bg_color', '#25D366'), '#25D366'),
+        'text_color' => wsa_sanitize_hex_with_default(get_option('wsa_text_color', '#ffffff'), '#ffffff'),
+        'icon_size'  => intval(get_option('wsa_icon_size', '30')) . 'px',
+        'padding_y'  => intval(get_option('wsa_padding_y', '8')),
+        'padding_x'  => intval(get_option('wsa_padding_x', '20')),
+        'font_size'  => intval(get_option('wsa_font_size', '16')),
     ];
     wp_add_inline_script(
         'what-snap-app-editor-script',
-        'window.wsaGlobalSettings = ' . json_encode($settings) . ';'
+        'window.wsaGlobalSettings = ' . wp_json_encode($settings) . ';'
     );
 }
 
@@ -1160,28 +1413,30 @@ add_action('rest_api_init', function () {
         'methods' => 'GET',
         'callback' => function () {
             return [
-                'bg_color'               => get_option('wsa_bg_color', '#25D366'),
-                'text_color'             => get_option('wsa_text_color', '#ffffff'),
-                'icon_size'              => get_option('wsa_icon_size', '30'),
-                'button_text'            => get_option('wsa_button_text', 'Chat on WhatsApp'),
-                'padding_y'              => get_option('wsa_padding_y', '8'),
-                'padding_x'              => get_option('wsa_padding_x', '20'),
-                'icon_bg_color'          => get_option('wsa_icon_bg_color', '#ffffff'),
-                'border_radius'          => get_option('wsa_border_radius', '50'),
+                'bg_color'               => wsa_sanitize_hex_with_default(get_option('wsa_bg_color', '#25D366'), '#25D366'),
+                'text_color'             => wsa_sanitize_hex_with_default(get_option('wsa_text_color', '#ffffff'), '#ffffff'),
+                'icon_size'              => intval(get_option('wsa_icon_size', '30')),
+                'button_text'            => sanitize_text_field((string) get_option('wsa_button_text', 'Chat on WhatsApp')),
+                'padding_y'              => intval(get_option('wsa_padding_y', '8')),
+                'padding_x'              => intval(get_option('wsa_padding_x', '20')),
+                'icon_bg_color'          => wsa_sanitize_hex_with_default(get_option('wsa_icon_bg_color', '#ffffff'), '#ffffff'),
+                'border_radius'          => intval(get_option('wsa_border_radius', '50')),
                 'box_shadow'             => get_option('wsa_box_shadow_enabled', '1'),
-                'box_shadow_x'           => get_option('wsa_box_shadow_x', '0'),
-                'box_shadow_y'           => get_option('wsa_box_shadow_y', '8'),
-                'box_shadow_color'       => get_option('wsa_box_shadow_color', '#000000'),
+                'box_shadow_x'           => intval(get_option('wsa_box_shadow_x', '0')),
+                'box_shadow_y'           => intval(get_option('wsa_box_shadow_y', '8')),
+                'box_shadow_color'       => wsa_sanitize_hex_with_default(get_option('wsa_box_shadow_color', '#000000'), '#000000'),
                 'hover_box_shadow'       => get_option('wsa_hover_box_shadow_enabled', '1'),
-                'hover_box_shadow_x'     => get_option('wsa_hover_box_shadow_x', '0'),
-                'hover_box_shadow_y'     => get_option('wsa_hover_box_shadow_y', '14'),
-                'hover_box_shadow_color' => get_option('wsa_hover_box_shadow_color', '#000000'),
-                'font_family'            => get_option('wsa_font_family', 'sans-serif'),
-                'font_weight'            => get_option('wsa_font_weight', '400'),
-                'font_size'              => get_option('wsa_font_size', '16'),
-                'font_weights'           => ['300', '400', '500', '600', '700', '800', '900']
+                'hover_box_shadow_x'     => intval(get_option('wsa_hover_box_shadow_x', '0')),
+                'hover_box_shadow_y'     => intval(get_option('wsa_hover_box_shadow_y', '14')),
+                'hover_box_shadow_color' => wsa_sanitize_hex_with_default(get_option('wsa_hover_box_shadow_color', '#000000'), '#000000'),
+                'font_family'            => wsa_sanitize_enum(get_option('wsa_font_family', 'sans-serif'), wsa_get_allowed_fonts(), 'sans-serif'),
+                'font_weight'            => wsa_sanitize_enum(get_option('wsa_font_weight', '400'), wsa_get_allowed_weights(), '400'),
+                'font_size'              => intval(get_option('wsa_font_size', '16')),
+                'font_weights'           => wsa_get_allowed_weights(),
             ];
         },
-        'permission_callback' => '__return_true'
+        'permission_callback' => function () {
+            return current_user_can('edit_posts');
+        },
     ]);
 });
