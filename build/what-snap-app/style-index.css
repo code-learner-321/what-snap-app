@@ -1,1 +1,35 @@
-.wp-block-create-block-what-snap-app{display:flex;justify-content:center;padding:10px}.wp-block-create-block-what-snap-app .whatsapp-btn{align-items:center;box-sizing:border-box;display:inline-flex;gap:10px;justify-content:center;padding:8px 20px;text-decoration:none!important;transition:all .3s ease}.wp-block-create-block-what-snap-app .whatsapp-btn.whatsapp-btn--icon-only{aspect-ratio:1/1;gap:0;line-height:0}.wp-block-create-block-what-snap-app .whatsapp-icon-wrapper{align-items:center;display:flex;justify-content:center;padding:0}.wp-block-create-block-what-snap-app .whatsapp-icon{display:block}
+/*!*****************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[4].use[1]!./node_modules/postcss-loader/dist/cjs.js??ruleSet[1].rules[4].use[2]!./node_modules/sass-loader/dist/cjs.js??ruleSet[1].rules[4].use[3]!./src/what-snap-app/style.scss ***!
+  \*****************************************************************************************************************************************************************************************************************************************************/
+.wp-block-create-block-what-snap-app {
+  display: flex;
+  justify-content: center;
+  padding: 10px;
+}
+.wp-block-create-block-what-snap-app .whatsapp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 20px;
+  box-sizing: border-box;
+  transition: all 0.3s ease;
+  text-decoration: none !important;
+}
+.wp-block-create-block-what-snap-app .whatsapp-btn.whatsapp-btn--icon-only {
+  gap: 0;
+  aspect-ratio: 1/1;
+  line-height: 0;
+}
+.wp-block-create-block-what-snap-app .whatsapp-icon-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.wp-block-create-block-what-snap-app .whatsapp-icon {
+  display: block;
+  /* Icon fill is handled by the text color */
+}
+
+/*# sourceMappingURL=style-index.css.map*/
