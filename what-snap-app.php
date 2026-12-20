@@ -19,31 +19,136 @@ if (! defined('ABSPATH')) {
     exit; // Exit if accessed directly.
 }
 
+require_once __DIR__ . '/includes/license/public-key.php';
+require_once __DIR__ . '/includes/license/class-what-snap-app-license.php';
+
+if (is_admin()) {
+    require_once __DIR__ . '/includes/license/class-what-snap-app-license-admin.php';
+    What_Snap_App_License_Admin::instance();
+}
+
+/**
+ * Check whether What Snap App has a valid offline Ed25519 license.
+ *
+ * @return bool
+ */
+function what_snap_app_is_licensed(): bool
+{
+    return What_Snap_App_License::is_valid();
+}
+
+/**
+ * Return the Gutenberg block names owned by What Snap App.
+ *
+ * @return array
+ */
+function what_snap_app_get_block_names(): array
+{
+    return ['create-block/what-snap-app'];
+}
+
+/**
+ * Suppress already-saved Gutenberg block output on the front-end when unlicensed.
+ */
+add_filter('render_block', function ($block_content, $block) {
+    if (! what_snap_app_is_licensed() && isset($block['blockName']) && in_array($block['blockName'], what_snap_app_get_block_names(), true)) {
+        return '';
+    }
+    return $block_content;
+}, 10, 2);
+
+/**
+ * Lock existing Gutenberg block instances in the block editor when unlicensed.
+ */
+add_action('enqueue_block_editor_assets', function () {
+    if (what_snap_app_is_licensed()) {
+        return;
+    }
+
+    wp_register_script(
+        'what-snap-app-editor-lock',
+        false,
+        ['wp-hooks', 'wp-element', 'wp-i18n'],
+        '1.0.0',
+        true
+    );
+    wp_enqueue_script('what-snap-app-editor-lock');
+
+    $license_url = admin_url('options-general.php?page=' . What_Snap_App_License_Admin::MENU_SLUG);
+    $block_names = wp_json_encode(what_snap_app_get_block_names());
+
+    $lock_js = sprintf(
+        '(function(wp){
+            if (!wp || !wp.hooks || !wp.element) return;
+            var el = wp.element.createElement;
+            var lockedBlocks = %s;
+            var licenseUrl = %s;
+            wp.hooks.addFilter("editor.BlockEdit", "what-snap-app/license-lock", function(BlockEdit) {
+                return function(props) {
+                    if (lockedBlocks.indexOf(props.name) === -1) {
+                        return el(BlockEdit, props);
+                    }
+                    return el("div", {
+                        style: {
+                            border: "1px dashed #d63638",
+                            background: "#fcf0f1",
+                            color: "#1d2327",
+                            padding: "16px",
+                            borderRadius: "6px",
+                            textAlign: "center",
+                            fontFamily: "sans-serif"
+                        }
+                    },
+                        el("p", { style: { margin: "0 0 10px", fontWeight: "600" } }, "🔒 What Snap App is locked - license is not active"),
+                        el("a", {
+                            href: licenseUrl,
+                            target: "_top",
+                            className: "button button-primary"
+                        }, "Activate License →")
+                    );
+                };
+            });
+        })(window.wp);',
+        $block_names,
+        wp_json_encode($license_url)
+    );
+
+    wp_add_inline_script('what-snap-app-editor-lock', $lock_js);
+});
+
 function create_block_what_snap_app_block_init()
 {
-    // wp_register_block_types_from_metadata_collection(__DIR__ . '/build/', __DIR__ . '/build/blocks-manifest.php');
-    register_block_type( __DIR__ . '/build/what-snap-app' );
+    if (! what_snap_app_is_licensed()) {
+        return;
+    }
+    register_block_type(__DIR__ . '/build/what-snap-app');
 }
 add_action('init', 'create_block_what_snap_app_block_init');
 
 function what_snap_app_plugin_init()
 {
+    if (! what_snap_app_is_licensed()) {
+        return;
+    }
     require_once(__DIR__ . '/includes/plugin.php');
     \What_Snap_App_Addon\Plugin::instance();
 }
 
-function wsa_enqueue_scripts() {
+function wsa_enqueue_scripts()
+{
+    if (! what_snap_app_is_licensed()) {
+        return;
+    }
     // Make sure jQuery is loaded
     wp_enqueue_script('jquery');
-    
+
     // Enqueue our custom script
-        wp_enqueue_style(
+    wp_enqueue_style(
         'wsa-style',
         plugin_dir_url(__FILE__) . 'assets/css/wsa-elementor-widget-style.css',
         array(),
         '1.0.0'
     );
-    
 }
 add_action('wp_enqueue_scripts', 'wsa_enqueue_scripts', 20);
 
@@ -53,6 +158,9 @@ add_action('plugins_loaded', 'what_snap_app_plugin_init');
 add_action('admin_menu', 'wsa_add_admin_menu');
 function wsa_add_admin_menu()
 {
+    if (! what_snap_app_is_licensed()) {
+        return;
+    }
     add_menu_page('What Snap App', 'What Snap App', 'manage_options', 'what-snap-app', 'wsa_options_page', 'dashicons-whatsapp', 90);
 }
 
@@ -1106,6 +1214,9 @@ function wsa_hex_to_rgba($hex, $alpha = 1)
 add_action('wp_head', 'wsa_inject_dynamic_css');
 function wsa_inject_dynamic_css()
 {
+    if (! what_snap_app_is_licensed()) {
+        return;
+    }
     $bg    = wsa_sanitize_hex_with_default(get_option('wsa_bg_color', '#25D366'), '#25D366');
     $text  = wsa_sanitize_hex_with_default(get_option('wsa_text_color', '#ffffff'), '#ffffff');
     $size  = intval(wsa_sanitize_int_clamped(get_option('wsa_icon_size', '30'), 10, 200));
@@ -1347,6 +1458,9 @@ function wsa_inject_dynamic_css()
 add_action('wp_footer', 'wsa_render_floating_button');
 function wsa_render_floating_button()
 {
+    if (! what_snap_app_is_licensed()) {
+        return;
+    }
     $enabled = get_option('wsa_float_enabled', '0');
     if ($enabled !== '1' && $enabled !== 1 && $enabled !== true) {
         return;
@@ -1393,6 +1507,9 @@ function wsa_render_floating_button()
 add_action('enqueue_block_editor_assets', 'wsa_enqueue_block_editor_assets');
 function wsa_enqueue_block_editor_assets()
 {
+    if (! what_snap_app_is_licensed()) {
+        return;
+    }
     $settings = [
         'bg_color'   => wsa_sanitize_hex_with_default(get_option('wsa_bg_color', '#25D366'), '#25D366'),
         'text_color' => wsa_sanitize_hex_with_default(get_option('wsa_text_color', '#ffffff'), '#ffffff'),
@@ -1436,7 +1553,7 @@ add_action('rest_api_init', function () {
             ];
         },
         'permission_callback' => function () {
-            return current_user_can('edit_posts');
+            return what_snap_app_is_licensed() && current_user_can('edit_posts');
         },
     ]);
 });
