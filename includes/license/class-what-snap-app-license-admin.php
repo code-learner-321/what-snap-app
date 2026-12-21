@@ -347,7 +347,7 @@ final class What_Snap_App_License_Admin {
 		<div class="notice notice-warning is-dismissible">
 			<p>
 				<strong><?php esc_html_e( 'What Snap App:', 'what-snap-app' ); ?></strong>
-				<?php esc_html_e( 'Your license is not active. Features, Gutenberg blocks, and Elementor widgets are currently locked.', 'what-snap-app' ); ?>
+				<?php esc_html_e( 'Your license is not active. Gutenberg blocks and Elementor widgets are currently locked (the Floating Side Button remains free to use).', 'what-snap-app' ); ?>
 				<a href="<?php echo esc_url( $license_url ); ?>"><?php esc_html_e( 'Activate License →', 'what-snap-app' ); ?></a>
 			</p>
 		</div>

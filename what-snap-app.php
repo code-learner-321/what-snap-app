@@ -158,9 +158,6 @@ add_action('plugins_loaded', 'what_snap_app_plugin_init');
 add_action('admin_menu', 'wsa_add_admin_menu');
 function wsa_add_admin_menu()
 {
-    if (! what_snap_app_is_licensed()) {
-        return;
-    }
     add_menu_page('What Snap App', 'What Snap App', 'manage_options', 'what-snap-app', 'wsa_options_page', 'dashicons-whatsapp', 90);
 }
 
@@ -546,17 +543,60 @@ function wsa_options_page()
 
     <div class="wrap wsa-admin-wrap">
         <h1>What Snap App Settings</h1>
+        <?php $is_licensed = what_snap_app_is_licensed(); ?>
 
         <div class="wsa-tabs" role="tablist">
-            <button type="button" class="wsa-tab-btn is-active" data-wsa-tab="main" role="tab" aria-selected="true">Button Settings (Block / Elementor)</button>
-            <button type="button" class="wsa-tab-btn" data-wsa-tab="floating" role="tab" aria-selected="false">Floating Side Button</button>
+            <button type="button" class="wsa-tab-btn<?php echo $is_licensed ? ' is-active' : ''; ?>" data-wsa-tab="main" role="tab" aria-selected="<?php echo $is_licensed ? 'true' : 'false'; ?>">
+                <?php echo $is_licensed ? 'Button Settings (Block / Elementor)' : '🔒 Button Settings (Block / Elementor)'; ?>
+            </button>
+            <button type="button" class="wsa-tab-btn<?php echo $is_licensed ? '' : ' is-active'; ?>" data-wsa-tab="floating" role="tab" aria-selected="<?php echo $is_licensed ? 'false' : 'true'; ?>">
+                Floating Side Button (Free)
+            </button>
         </div>
 
         <form method="post" action="options.php">
             <?php settings_fields('wsa_options_group'); ?>
 
             <!-- TAB 1: Main Button Settings -->
-            <div class="wsa-tab-panel is-active" data-wsa-panel="main">
+            <div class="wsa-tab-panel<?php echo $is_licensed ? ' is-active' : ''; ?>" data-wsa-panel="main">
+                <?php if (! $is_licensed) : ?>
+                    <div class="wsa-settings-card" style="max-width: 620px;">
+                        <h2 class="wsa-section-heading">🔒 Gutenberg &amp; Elementor Button Settings Locked</h2>
+                        <p style="margin: 12px 0 16px; color: #50575e;">
+                            Activate a valid license to unlock the Gutenberg Block, Elementor Widget, and their button styling controls. The <strong>Floating Side Button</strong> is free to use without a license.
+                        </p>
+                        <a href="<?php echo esc_url(admin_url('options-general.php?page=' . What_Snap_App_License_Admin::MENU_SLUG)); ?>" class="button button-primary">
+                            Activate License →
+                        </a>
+                        <?php
+                        $main_keys = [
+                            'wsa_phone_number',
+                            'wsa_button_text',
+                            'wsa_padding_y',
+                            'wsa_padding_x',
+                            'wsa_border_radius',
+                            'wsa_box_shadow_enabled',
+                            'wsa_box_shadow_x',
+                            'wsa_box_shadow_y',
+                            'wsa_box_shadow_color',
+                            'wsa_hover_box_shadow_enabled',
+                            'wsa_hover_box_shadow_x',
+                            'wsa_hover_box_shadow_y',
+                            'wsa_hover_box_shadow_color',
+                            'wsa_font_family',
+                            'wsa_font_weight',
+                            'wsa_font_size',
+                            'wsa_bg_color',
+                            'wsa_text_color',
+                            'wsa_icon_bg_color',
+                            'wsa_icon_size',
+                        ];
+                        foreach ($main_keys as $main_key) :
+                        ?>
+                            <input type="hidden" name="<?php echo esc_attr($main_key); ?>" value="<?php echo esc_attr((string) get_option($main_key, '')); ?>" />
+                        <?php endforeach; ?>
+                    </div>
+                <?php else : ?>
                 <div class="wsa-settings-card">
                     <h2 class="wsa-section-heading">Inline / Block Button Settings</h2>
                     <table class="form-table wsa-table">
@@ -702,10 +742,11 @@ function wsa_options_page()
                         </a>
                     </div>
                 </div>
+                <?php endif; ?>
             </div>
 
             <!-- TAB 2: Floating Side Button Settings -->
-            <div class="wsa-tab-panel" data-wsa-panel="floating">
+            <div class="wsa-tab-panel<?php echo $is_licensed ? '' : ' is-active'; ?>" data-wsa-panel="floating">
                 <div class="wsa-settings-card">
                     <h2 class="wsa-section-heading">Floating Side Button Settings</h2>
                     <table class="form-table wsa-table">
@@ -897,7 +938,7 @@ function wsa_options_page()
                 </div>
             </div>
 
-            <div style="display: flex; gap: 10px; align-items: center; margin-top: 20px;">
+            <div id="wsa-form-actions" style="display: flex; gap: 10px; align-items: center; margin-top: 20px;">
                 <?php submit_button('Save Changes', 'primary', 'submit', false); ?>
                 <?php submit_button('Reset Settings', 'secondary', 'wsa_reset_settings', false, [
                     'formaction' => esc_url(admin_url('admin.php?page=what-snap-app')),
@@ -912,6 +953,20 @@ function wsa_options_page()
             // Tabs
             const tabButtons = document.querySelectorAll('.wsa-tab-btn');
             const tabPanels = document.querySelectorAll('.wsa-tab-panel');
+            const formActions = document.getElementById('wsa-form-actions');
+            const isLicensed = <?php echo $is_licensed ? 'true' : 'false'; ?>;
+
+            function syncFormActions(activeTab) {
+                if (!formActions) return;
+                if (!isLicensed && activeTab === 'main') {
+                    formActions.style.display = 'none';
+                } else {
+                    formActions.style.display = 'flex';
+                }
+            }
+
+            syncFormActions(isLicensed ? 'main' : 'floating');
+
             tabButtons.forEach(function(tabBtn) {
                 tabBtn.addEventListener('click', function() {
                     const target = tabBtn.getAttribute('data-wsa-tab');
@@ -923,6 +978,7 @@ function wsa_options_page()
                     tabPanels.forEach(function(p) {
                         p.classList.toggle('is-active', p.getAttribute('data-wsa-panel') === target);
                     });
+                    syncFormActions(target);
                 });
             });
 
@@ -1214,9 +1270,8 @@ function wsa_hex_to_rgba($hex, $alpha = 1)
 add_action('wp_head', 'wsa_inject_dynamic_css');
 function wsa_inject_dynamic_css()
 {
-    if (! what_snap_app_is_licensed()) {
-        return;
-    }
+    $is_licensed = what_snap_app_is_licensed();
+
     $bg    = wsa_sanitize_hex_with_default(get_option('wsa_bg_color', '#25D366'), '#25D366');
     $text  = wsa_sanitize_hex_with_default(get_option('wsa_text_color', '#ffffff'), '#ffffff');
     $size  = intval(wsa_sanitize_int_clamped(get_option('wsa_icon_size', '30'), 10, 200));
@@ -1327,8 +1382,9 @@ function wsa_inject_dynamic_css()
             break;
     }
 
-    echo "<style>
-    .whatsapp-btn {
+    echo "<style>\n";
+    if ($is_licensed) {
+        echo "    .whatsapp-btn {
         background-color: {$bg} !important;
         color: {$text} !important;
         padding: {$pad_y}px {$pad_x}px !important;
@@ -1366,8 +1422,9 @@ function wsa_inject_dynamic_css()
         width: {$size}px !important;
         height: {$size}px !important;
         display: block;
+    }\n";
     }
-
+    echo "
     .wsa-floating-btn {
         position: fixed !important;
         {$f_pos_css}
@@ -1458,9 +1515,6 @@ function wsa_inject_dynamic_css()
 add_action('wp_footer', 'wsa_render_floating_button');
 function wsa_render_floating_button()
 {
-    if (! what_snap_app_is_licensed()) {
-        return;
-    }
     $enabled = get_option('wsa_float_enabled', '0');
     if ($enabled !== '1' && $enabled !== 1 && $enabled !== true) {
         return;
