@@ -35,9 +35,8 @@ final class Plugin {
 
 	public function is_compatible(){
 
-		// Check if Elementor installed and activated
+		// Elementor is optional; only initialize the Elementor widget when Elementor is active.
 		if ( ! did_action( 'elementor/loaded' ) ) {
-			add_action( 'admin_notices', [ $this, 'admin_notice_missing_main_plugin' ] );
 			return false;
 		}
 
@@ -79,9 +78,9 @@ final class Plugin {
 
 		$message = sprintf(
 			/* translators: 1: Plugin name 2: Elementor 3: Required Elementor version */
-			esc_html__( '"%1$s" requires "%2$s" version %3$s or greater.', 'elementor-test-addon' ),
-			'<strong>' . esc_html__( 'Elementor Test Addon', 'elementor-test-addon' ) . '</strong>',
-			'<strong>' . esc_html__( 'Elementor', 'elementor-test-addon' ) . '</strong>',
+			esc_html__( '"%1$s" Elementor widget requires "%2$s" version %3$s or greater.', 'what-snap-app' ),
+			'<strong>' . esc_html__( 'What Snap App', 'what-snap-app' ) . '</strong>',
+			'<strong>' . esc_html__( 'Elementor', 'what-snap-app' ) . '</strong>',
 			 self::MINIMUM_ELEMENTOR_VERSION
 		);
 

@@ -4,7 +4,6 @@
  * Plugin Name:       What Snap App
  * Description:       A high-performance hybrid WhatsApp button plugin for WordPress, enabling seamless one-click visitor communication for both Gutenberg and Elementor users.
  * Version:           0.1.0
- * Requires Plugins: elementor
  * Requires at least: 6.8
  * Requires PHP:      7.4
  * Author:            Najubudeen
@@ -127,7 +126,7 @@ add_action('init', 'create_block_what_snap_app_block_init');
 
 function what_snap_app_plugin_init()
 {
-    if (! what_snap_app_is_licensed()) {
+    if (! what_snap_app_is_licensed() || ! did_action('elementor/loaded')) {
         return;
     }
     require_once(__DIR__ . '/includes/plugin.php');
@@ -169,14 +168,14 @@ function wsa_get_default_options()
         'wsa_button_text'                    => 'Chat on WhatsApp',
         'wsa_padding_y'                      => '8',
         'wsa_padding_x'                      => '20',
-        'wsa_border_radius'                  => '50',
+        'wsa_border_radius'                  => '0',
         'wsa_box_shadow_enabled'             => '1',
-        'wsa_box_shadow_x'                   => '0',
-        'wsa_box_shadow_y'                   => '8',
+        'wsa_box_shadow_x'                   => '10',
+        'wsa_box_shadow_y'                   => '6',
         'wsa_box_shadow_color'               => '#000000',
         'wsa_hover_box_shadow_enabled'       => '1',
-        'wsa_hover_box_shadow_x'             => '0',
-        'wsa_hover_box_shadow_y'             => '14',
+        'wsa_hover_box_shadow_x'             => '12',
+        'wsa_hover_box_shadow_y'             => '12',
         'wsa_hover_box_shadow_color'         => '#000000',
         'wsa_font_family'                    => 'sans-serif',
         'wsa_font_weight'                    => '400',
@@ -624,7 +623,7 @@ function wsa_options_page()
                         </tr>
                         <tr>
                             <th>Border Radius (px)</th>
-                            <td><input type="number" min="0" step="1" name="wsa_border_radius" value="<?php echo esc_attr(get_option('wsa_border_radius', '50')); ?>" /></td>
+                            <td><input type="number" min="0" step="1" name="wsa_border_radius" value="<?php echo esc_attr(get_option('wsa_border_radius', '0')); ?>" /></td>
                         </tr>
                         <tr>
                             <th>Enable Box Shadow</th>
@@ -635,11 +634,11 @@ function wsa_options_page()
                         </tr>
                         <tr>
                             <th>Shadow X (px)</th>
-                            <td><input type="number" step="1" id="wsa_box_shadow_x" name="wsa_box_shadow_x" value="<?php echo esc_attr(get_option('wsa_box_shadow_x', '0')); ?>" /></td>
+                            <td><input type="number" step="1" id="wsa_box_shadow_x" name="wsa_box_shadow_x" value="<?php echo esc_attr(get_option('wsa_box_shadow_x', '10')); ?>" /></td>
                         </tr>
                         <tr>
                             <th>Shadow Y (px)</th>
-                            <td><input type="number" step="1" id="wsa_box_shadow_y" name="wsa_box_shadow_y" value="<?php echo esc_attr(get_option('wsa_box_shadow_y', '8')); ?>" /></td>
+                            <td><input type="number" step="1" id="wsa_box_shadow_y" name="wsa_box_shadow_y" value="<?php echo esc_attr(get_option('wsa_box_shadow_y', '6')); ?>" /></td>
                         </tr>
                         <tr>
                             <th>Shadow Color</th>
@@ -654,11 +653,11 @@ function wsa_options_page()
                         </tr>
                         <tr>
                             <th>Hover Shadow X (px)</th>
-                            <td><input type="number" step="1" id="wsa_hover_box_shadow_x" name="wsa_hover_box_shadow_x" value="<?php echo esc_attr(get_option('wsa_hover_box_shadow_x', '0')); ?>" /></td>
+                            <td><input type="number" step="1" id="wsa_hover_box_shadow_x" name="wsa_hover_box_shadow_x" value="<?php echo esc_attr(get_option('wsa_hover_box_shadow_x', '12')); ?>" /></td>
                         </tr>
                         <tr>
                             <th>Hover Shadow Y (px)</th>
-                            <td><input type="number" step="1" id="wsa_hover_box_shadow_y" name="wsa_hover_box_shadow_y" value="<?php echo esc_attr(get_option('wsa_hover_box_shadow_y', '14')); ?>" /></td>
+                            <td><input type="number" step="1" id="wsa_hover_box_shadow_y" name="wsa_hover_box_shadow_y" value="<?php echo esc_attr(get_option('wsa_hover_box_shadow_y', '12')); ?>" /></td>
                         </tr>
                         <tr>
                             <th>Hover Shadow Color</th>
@@ -719,7 +718,7 @@ function wsa_options_page()
                             justify-content: center;
                             gap: <?php echo $main_is_icon_only ? '0' : '10px'; ?>;
                             padding: <?php echo $main_is_icon_only ? esc_attr(get_option('wsa_padding_y', '8')) . 'px' : esc_attr(get_option('wsa_padding_y', '8')) . 'px ' . esc_attr(get_option('wsa_padding_x', '20')) . 'px'; ?>;
-                            border-radius: <?php echo esc_attr(get_option('wsa_border_radius', '50')); ?>px;
+                            border-radius: <?php echo esc_attr(get_option('wsa_border_radius', '0')); ?>px;
                             text-decoration: none;
                             background-color: <?php echo esc_attr(get_option('wsa_bg_color', '#25D366')); ?>;
                             color: <?php echo esc_attr(get_option('wsa_text_color', '#ffffff')); ?>;
@@ -1277,16 +1276,16 @@ function wsa_inject_dynamic_css()
     $size  = intval(wsa_sanitize_int_clamped(get_option('wsa_icon_size', '30'), 10, 200));
     $pad_y = intval(wsa_sanitize_int_clamped(get_option('wsa_padding_y', '8'), 0, 500));
     $pad_x = intval(wsa_sanitize_int_clamped(get_option('wsa_padding_x', '20'), 0, 500));
-    $br    = intval(wsa_sanitize_int_clamped(get_option('wsa_border_radius', '50'), 0, 500));
+    $br    = intval(wsa_sanitize_int_clamped(get_option('wsa_border_radius', '0'), 0, 500));
 
     $shadow_enabled = get_option('wsa_box_shadow_enabled', '1');
-    $shadow_x       = intval(wsa_sanitize_int_clamped(get_option('wsa_box_shadow_x', '0'), -100, 100));
-    $shadow_y       = intval(wsa_sanitize_int_clamped(get_option('wsa_box_shadow_y', '8'), -100, 100));
+    $shadow_x       = intval(wsa_sanitize_int_clamped(get_option('wsa_box_shadow_x', '10'), -100, 100));
+    $shadow_y       = intval(wsa_sanitize_int_clamped(get_option('wsa_box_shadow_y', '6'), -100, 100));
     $shadow_color   = wsa_sanitize_hex_with_default(get_option('wsa_box_shadow_color', '#000000'), '#000000');
 
     $hover_enabled = get_option('wsa_hover_box_shadow_enabled', '1');
-    $hover_x       = intval(wsa_sanitize_int_clamped(get_option('wsa_hover_box_shadow_x', '0'), -100, 100));
-    $hover_y       = intval(wsa_sanitize_int_clamped(get_option('wsa_hover_box_shadow_y', '14'), -100, 100));
+    $hover_x       = intval(wsa_sanitize_int_clamped(get_option('wsa_hover_box_shadow_x', '12'), -100, 100));
+    $hover_y       = intval(wsa_sanitize_int_clamped(get_option('wsa_hover_box_shadow_y', '12'), -100, 100));
     $hover_color   = wsa_sanitize_hex_with_default(get_option('wsa_hover_box_shadow_color', '#000000'), '#000000');
 
     $ff = wsa_sanitize_enum(get_option('wsa_font_family', 'sans-serif'), wsa_get_allowed_fonts(), 'sans-serif');
@@ -1591,14 +1590,14 @@ add_action('rest_api_init', function () {
                 'padding_y'              => intval(get_option('wsa_padding_y', '8')),
                 'padding_x'              => intval(get_option('wsa_padding_x', '20')),
                 'icon_bg_color'          => wsa_sanitize_hex_with_default(get_option('wsa_icon_bg_color', '#ffffff'), '#ffffff'),
-                'border_radius'          => intval(get_option('wsa_border_radius', '50')),
+                'border_radius'          => intval(get_option('wsa_border_radius', '0')),
                 'box_shadow'             => get_option('wsa_box_shadow_enabled', '1'),
-                'box_shadow_x'           => intval(get_option('wsa_box_shadow_x', '0')),
-                'box_shadow_y'           => intval(get_option('wsa_box_shadow_y', '8')),
+                'box_shadow_x'           => intval(get_option('wsa_box_shadow_x', '10')),
+                'box_shadow_y'           => intval(get_option('wsa_box_shadow_y', '6')),
                 'box_shadow_color'       => wsa_sanitize_hex_with_default(get_option('wsa_box_shadow_color', '#000000'), '#000000'),
                 'hover_box_shadow'       => get_option('wsa_hover_box_shadow_enabled', '1'),
-                'hover_box_shadow_x'     => intval(get_option('wsa_hover_box_shadow_x', '0')),
-                'hover_box_shadow_y'     => intval(get_option('wsa_hover_box_shadow_y', '14')),
+                'hover_box_shadow_x'     => intval(get_option('wsa_hover_box_shadow_x', '12')),
+                'hover_box_shadow_y'     => intval(get_option('wsa_hover_box_shadow_y', '12')),
                 'hover_box_shadow_color' => wsa_sanitize_hex_with_default(get_option('wsa_hover_box_shadow_color', '#000000'), '#000000'),
                 'font_family'            => wsa_sanitize_enum(get_option('wsa_font_family', 'sans-serif'), wsa_get_allowed_fonts(), 'sans-serif'),
                 'font_weight'            => wsa_sanitize_enum(get_option('wsa_font_weight', '400'), wsa_get_allowed_weights(), '400'),
