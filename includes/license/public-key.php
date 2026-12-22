@@ -13,5 +13,5 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'WHAT_SNAP_APP_PUBLIC_KEY_B64' ) ) {
-	define( 'WHAT_SNAP_APP_PUBLIC_KEY_B64', 'Wp/HF3n3u5ZhO5GpnzrDm67yquyh/GwngkksJh/+zW4=' );
+	define( 'WHAT_SNAP_APP_PUBLIC_KEY_B64', 'iwh5qYiDXhFWuLCWjXl85K1DUraJR8rDR1HomXJkRps=' );
 }
